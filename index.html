@@ -6456,7 +6456,7 @@ $('#liveTickBtn').onclick=e=>{
   liveOn?startLiveTick():clearInterval(liveTimer);
   drawAll();
 };
-startLiveTick();
+/* 가짜 랜덤 움직임 영구 비활성화 — 실제 장중 Finnhub/Binance 체결만 반영 */
 
 
 
@@ -8805,7 +8805,7 @@ $('#ptResetBtn')?.addEventListener('click',()=>{
 // 실시간 모의 시세 틱 + 지정가/익절/손절 자동 체결 (1.8초 주기)
 setInterval(()=>{
   PT_SYMS.forEach(s=>{
-    if((typeof wsLiveSyms!=='undefined'&&wsLiveSyms.has(s.sym))||REAL)return;
+    if((typeof wsLiveSyms!=='undefined'&&wsLiveSyms.has(s.sym))||REAL||location.protocol==='https:')return;
     const d=(Math.random()-.492)*0.005;
     s.px=Math.max(1,+(s.px*(1+d)).toFixed(2));
     s.chg=+(s.chg+d*100).toFixed(2);
