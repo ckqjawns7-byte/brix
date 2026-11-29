@@ -6089,18 +6089,26 @@ function applyData(j){
   if(latestVix>0){$('#kv').value=Number(latestVix).toFixed(1);calc()}
   const dtLbl=(DAILY_Q&&DAILY_Q.date)?DAILY_Q.date:dstr(N-1);
   setDataStatus(true,'전일 종가 기준 '+dtLbl);
-  // data.json 실데이터(전일 종가 1D)를 상단 6대 지수 보드 · 모의투자 26종목 · 출처 진단 팝업에 자동 동기화
-  if(DAILY_Q&&DAILY_Q.q&&typeof PT_SYMS!=='undefined'){
-    PT_SYMS.forEach(item=>{
-      const q=DAILY_Q.q[item.sym];
-      if(q&&q.p>0){
-        item.px=q.p;item.chg=+(q.c*100).toFixed(2);
-        if(item.hist&&item.hist.length)item.hist[item.hist.length-1]=q.p;
-        if(item.ohlc&&item.ohlc.length){const lo=item.ohlc[item.ohlc.length-1];lo.c=q.p;if(q.p>lo.h)lo.h=q.p;if(q.p<lo.l)lo.l=q.p}
-      }
-    });
+  // data.json 실데이터(전일 종가 1D)를 메인 차트 끝점 · 상단 6대 지수 보드 · 모의투자 26종목에 오차 없이 동기화
+  if(DAILY_Q&&DAILY_Q.q){
+    AS.forEach(a=>{const q=DAILY_Q.q[a.k];if(q&&q.p>0&&a.P&&a.P.length)a.P[a.P.length-1]=q.p});
+    if(DAILY_Q.q.VIX&&DAILY_Q.q.VIX.p>0&&VIX.length)VIX[VIX.length-1]=DAILY_Q.q.VIX.p;
+    if(intra){intra=null;buildIntra()}
+    if(typeof PT_SYMS!=='undefined'){
+      PT_SYMS.forEach(item=>{
+        const q=DAILY_Q.q[item.sym];
+        if(q&&q.p>0){
+          const prevEnd=item.ohlc&&item.ohlc.length?item.ohlc[item.ohlc.length-1].c:item.px;
+          const mult=prevEnd>0?q.p/prevEnd:1;
+          item.px=q.p;item.chg=+(q.c*100).toFixed(2);
+          if(item.hist)item.hist=item.hist.map(v=>+(v*mult).toFixed(2));
+          if(item.ohlc)item.ohlc.forEach(b=>{b.o=+(b.o*mult).toFixed(2);b.h=+(b.h*mult).toFixed(2);b.l=+(b.l*mult).toFixed(2);b.c=+(b.c*mult).toFixed(2)});
+        }
+      });
+    }
     if(typeof renderMktOverview==='function')renderMktOverview();
     if(typeof renderPaperTrade==='function'&&document.body.dataset.tab==='8')renderPaperTrade();
+    drawAll();
   }
   if(typeof dataFetchLog!=='undefined'){
     dataFetchLog={status:'전일 종가(1D) 실데이터 연동 완료',url:'./data.json',lastAt:new Date().toLocaleString('ko-KR'),dailyDate:dtLbl,note:'update_data.py(Yahoo Finance)가 생성한 전일 종가 기준이며, 모의투자 1.8초 틱은 연습용 가상 변동입니다.'};
@@ -6410,7 +6418,7 @@ document.addEventListener('click',e=>{const q=e.target.closest('.q');if(q){e.sto
 window.addEventListener('scroll',hideTip,{passive:true});
 
 /* ===== 트레이딩뷰 스타일 LIVE 실시간 틱 스트리밍 ===== */
-let liveOn=true,liveDir=1,liveTimer=0;
+let liveOn=false,liveDir=1,liveTimer=0;
 function startLiveTick(){
   clearInterval(liveTimer);
   if(!liveOn)return;
@@ -8797,7 +8805,7 @@ $('#ptResetBtn')?.addEventListener('click',()=>{
 // 실시간 모의 시세 틱 + 지정가/익절/손절 자동 체결 (1.8초 주기)
 setInterval(()=>{
   PT_SYMS.forEach(s=>{
-    if(typeof wsLiveSyms!=='undefined'&&wsLiveSyms.has(s.sym))return;
+    if((typeof wsLiveSyms!=='undefined'&&wsLiveSyms.has(s.sym))||REAL)return;
     const d=(Math.random()-.492)*0.005;
     s.px=Math.max(1,+(s.px*(1+d)).toFixed(2));
     s.chg=+(s.chg+d*100).toFixed(2);
@@ -10357,8 +10365,11 @@ function applyLiveTradeTick(sym,price,vol,src){
     fs.style.borderColor='rgba(34,197,94,.55)';fs.style.color='#22c55e';
     fs.innerHTML=`<span class="pt-feed-dot" style="background:#22c55e;box-shadow:0 0 8px #22c55e"></span><span>실시간 LIVE (${src} · ${wsLiveSyms.size}종목)</span>`;
   }
+  const ma=AS.find(a=>a.k===sym);
+  if(ma&&ma.P&&ma.P.length){ma.P[ma.P.length-1]=s.px}
+  if(DAILY_Q&&DAILY_Q.q&&DAILY_Q.q[sym]){DAILY_Q.q[sym].p=s.px;DAILY_Q.q[sym].c=s.chg/100}
   if(document.body.dataset.tab==='8'&&ptSel===sym)renderPaperTrade();
-  if(document.body.dataset.tab==='1')renderMktOverview();
+  if(document.body.dataset.tab==='1'){renderMktOverview();if(sel===sym)drawAll()}
 }
 
 // 1) Binance 공개 실시간 WebSocket (BTC — API 키 없이 24시간 100% 무료 진짜 실시간!)
