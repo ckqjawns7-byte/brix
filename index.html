@@ -2,7 +2,7 @@
 <html lang="ko" data-kr="1" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; manifest-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://www.google-analytics.com https://region1.google-analytics.com 'self' https://data-api.binance.vision wss://data-stream.binance.vision; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; manifest-src 'self' data: blob:; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://www.google-analytics.com https://region1.google-analytics.com 'self' https://data-api.binance.vision wss://data-stream.binance.vision https://*.supabase.co; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f17">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -848,8 +848,11 @@ if(window.BRIX_GA4_ID&&/^G-[A-Z0-9]+$/i.test(window.BRIX_GA4_ID)){
             <div id="commHotList"></div>
           </div>
           <div class="comm-box">
-            <div class="comm-box-hd"><span>포인트 랭킹 TOP 5</span><span class="mu" style="font-size:11px">누적 P</span></div>
-            <div id="commRankList"></div>
+            <div class="comm-box-hd"><span>실시간 접속 현황</span><span class="mu" id="commLiveModeTag" style="font-size:11px">실측 집계</span></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0">
+              <span style="font-size:12.5px;color:var(--tx2)">현재 접속 중</span>
+              <b style="color:#14b8a6;font-size:15px"><span id="commOnlineCnt">1</span>명</b>
+            </div>
           </div>
           <div class="comm-box">
             <div class="comm-box-hd"><span>이용 안내 · 포인트</span></div>
@@ -4193,13 +4196,7 @@ function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function ssGet(k,def){try{const v=sessionStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}}
 function ssSet(k,v){try{if(v===null)sessionStorage.removeItem(k);else sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 let CUR_USER=ssGet('brix_cur_user',null);
-let USERS={
-  ant92:{nick:'서학개미92',joined:'2026-10-12',ip:'0.0.*.*',points:85,posts:3},
-  hold01:{nick:'차분한존버',joined:'2026-10-20',ip:'0.0.*.*',points:165,posts:5},
-  vix02:{nick:'VIX관찰자',joined:'2026-11-02',ip:'0.0.*.*',points:60,posts:2},
-  grad26:{nick:'도파민졸업생',joined:'2026-11-11',ip:'0.0.*.*',points:190,posts:4},
-  newbie1:{nick:'주린이시작',joined:'2026-11-24',ip:'0.0.*.*',points:35,posts:1}
-};
+let USERS={};
 let POINT_LOGS=lsGet('brix_point_logs',{}); /* { uid: [ { date, reason, delta, bal } ] } */
 let SUSPENSIONS=lsGet('brix_susp',{}); /* { userId: { until: ms|Infinity, reason, label } } */
 let BANNED_IPS=lsGet('brix_ipbans',[]); /* [ { ip, reason, date } ] */
@@ -4251,27 +4248,19 @@ function getSusp(uid){
 function isIpBanned(ip){return BANNED_IPS.some(b=>b.ip===ip)}
 
 /* 실시간 접속자 목록 (현재 사용자 + 활성 세션 시뮬레이션) */
-const ONLINE_PEERS=[
-  {id:'hold01',nick:'차분한존버',ip:'121.134.82.19',page:'차트 · 수익 비교',role:'user'},
-  {id:'grad26',nick:'도파민졸업생',ip:'175.223.19.41',page:'마켓 히트맵',role:'user'},
-  {id:'newbie1',nick:'주린이시작',ip:'220.86.105.72',page:'커뮤니티',role:'user'}
-];
+const ONLINE_PEERS=[];
 
 let loginFails=0,lockUntil=0,capCode='',lastPostAt=0,draftImgData='';
 
 const DEF_POSTS=[
-  {id:1007,cat:'수익인증',kind:'normal',pinned:false,title:'[인증] 2022 하락장 버티고 S&P500 + QQQ 분할매수 3년 누적 +48.2% 달성!',body:'매달 월급날 기계적으로 모으고 VIX 30 넘었을 때만 여유현금 조금씩 더 넣었습니다. 계좌 수익률 캡처 첨부하고 싶어서 올립니다. 다들 멘탈 지키세요!',author:'존버장인',authorId:'hold01',role:'user',ip:'121.134.88.14',date:'2026-11-29',likes:24,dislikes:1,bestStatus:'approved',img:'',imgApproved:true,comments:[{id:901,author:'우량주개미',authorId:'ant92',role:'user',ip:'211.36.42.19',text:'와 진짜 대단하시네요! 2022년 버틴 게 신의 한 수네요 👍',date:'2026-11-29'}]},
-  {id:1006,cat:'팁&노하우',kind:'normal',pinned:false,title:'[노하우] 폭락장 올 때마다 공포에 안 팔기 위한 나만의 3단계 체크리스트',body:'1) 계좌 앱 알림 전부 끄기\n2) VIX 30 이상 구간에서는 뉴스 헤드라인 대신 36년 시뮬레이터부터 켜기\n3) 현금 비중 20%는 절대 건드리지 않고 분할 매수 탄알로 남겨두기\n이 3개만 지켜도 뇌동매매가 80% 줄었습니다.',author:'VIX관찰자',authorId:'vix02',role:'user',ip:'58.120.77.201',date:'2026-11-29',likes:19,dislikes:0,bestStatus:'approved',img:'',imgApproved:true,comments:[{id:902,author:'주린이1호',authorId:'newbie1',role:'user',ip:'175.223.19.88',text:'1번 알림 끄기 진짜 공감합니다. 저장해둘게요!',date:'2026-11-29'}]},
-  {id:101,cat:'자유 · 멘탈',kind:'notice',pinned:true,bestStatus:'none',title:'빅스코치 커뮤니티 이용 안내 및 운영 원칙',body:'안녕하세요, 빅스코치 운영자입니다.\n\n• 추천을 많이 받으면 활동 포인트가 쌓이며, 추천 10개 이상 게시글은 운영자 검토 후 베스트 게시판에 등재됩니다.\n• 사진 첨부 글은 안전한 커뮤니티를 위해 운영자 승인 전까지 블러(흐림) 처리됩니다.\n• 욕설, 광고, 리딩방 홍보, 혐오 표현은 자동 차단 및 기간 정지·IP 차단 대상입니다.',author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',date:'2026-11-28',likes:28,dislikes:0,img:'',imgApproved:true,comments:[{id:1,author:'서학개미92',authorId:'ant92',ip:'211.36.142.88',role:'user',text:'깔끔하고 체계적이네요! 잘 이용하겠습니다.',date:'2026-11-28'}]},
-  {id:102,cat:'수익 · 복기',kind:'event',pinned:true,bestStatus:'none',title:'[이벤트] 내 시드 36년 시뮬레이션 결과 공유 챌린지',body:'1번 탭에서 본인 시드와 출생연도를 넣어 시뮬레이션을 돌려본 뒤, 가장 인상 깊었던 구간이나 멘탈 서약서 소감을 남겨주세요!\n\n베스트 선정 시 보너스 포인트(+50P)를 드립니다.',author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',date:'2026-11-29',likes:21,dislikes:0,img:'',imgApproved:true,comments:[]},
-  {id:103,cat:'시황 · VIX',kind:'normal',pinned:false,bestStatus:'approved',title:'2008 리먼 vs 2020 코로나 히트맵 비교해 보니 소름 돋네요',body:'2번 탭 마켓 히트맵에서 2008 리먼이랑 2020 코로나 눌러봤는데 전체가 새빨갛게 물드는 거 보고 평소에 현금 비중 지켜야겠다는 걸 뼈저리게 느꼈습니다.',author:'차분한존버',authorId:'hold01',ip:'121.134.82.19',role:'user',date:'2026-11-29',likes:18,dislikes:1,img:'',imgApproved:true,comments:[{id:2,author:'VIX관찰자',authorId:'vix02',ip:'58.120.44.103',role:'user',text:'진짜 폭락장 체험 버튼 강추합니다.',date:'2026-11-29'}]},
-  {id:104,cat:'자유 · 멘탈',kind:'normal',pinned:false,bestStatus:'pending',title:'작년에 -20% 맞고 손절했던 거 영수증 보고 정신 차렸습니다',body:'4번 탭 감정 매매 영수증에 중형차 몇 대 값 날렸다고 뜨는 거 보고 진짜 반성했습니다. 이제는 뉴스 끄고 공포지수 숫자만 보려고요. (추천 12개 — 운영자 베스트 검토 대기 예시 글입니다!)',author:'도파민졸업생',authorId:'grad26',ip:'175.223.19.41',role:'user',date:'2026-11-29',likes:12,dislikes:0,img:'',imgApproved:true,comments:[]},
-  {id:105,cat:'초보 Q&A',kind:'normal',pinned:false,bestStatus:'none',title:'VIX 지수가 30 넘어가면 무조건 바닥인 건가요?',body:'초보라 궁금해서 여쭤봅니다! 시뮬레이터 돌려보니까 2008년에는 80까지도 갔던데 30 넘자마자 다 사면 안 되는 거죠?',author:'주린이시작',authorId:'newbie1',ip:'220.86.105.72',role:'user',date:'2026-11-29',likes:8,dislikes:0,img:'',imgApproved:true,comments:[{id:3,author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',text:'좋은 질문입니다! VIX 30은 공포의 시작일 뿐 바닥을 보장하지 않습니다. 그래서 구간별로 나눠 대응하는 원칙이 중요합니다.',date:'2026-11-29'}]}
+  {id:101,cat:'자유 · 멘탈',kind:'notice',pinned:true,bestStatus:'none',title:'빅스코치 커뮤니티 이용 안내 및 운영 원칙',body:'안녕하세요, 빅스코치 운영자입니다.\n\n• 본 커뮤니티는 종목 추천이나 유료 리딩 없이, 과거 데이터 복기와 투자 원칙을 차분히 나누는 공간입니다.\n• 사진 첨부 글은 안전한 커뮤니티 운영을 위해 운영자 확인 후 공개됩니다.\n• 욕설, 광고, 리딩방 홍보, 허위 수익 인증은 예고 없이 삭제 및 이용 제한될 수 있습니다.',author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',date:'2026-11-30',likes:0,dislikes:0,img:'',imgApproved:true,comments:[]},
+  {id:102,cat:'수익 · 복기',kind:'normal',pinned:true,bestStatus:'none',title:'[토론] 내 시드로 36.9년 시뮬레이터 돌려본 소감 공유 스레드',body:'1번 탭에서 본인 시드와 시작 시점, 패닉 손절 비율(30% · 50% · 100%)을 직접 바꿔보셨나요?\n\n가장 인상 깊었던 구간이나 본인이 세운 하락장 대응 기준을 댓글이나 새 글로 편하게 남겨주세요.',author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',date:'2026-11-30',likes:0,dislikes:0,img:'',imgApproved:true,comments:[]},
+  {id:103,cat:'시황 · VIX',kind:'normal',pinned:false,bestStatus:'none',title:'[토론] VIX 30 이상 공포 구간에서 가장 흔들렸던 순간은 언제였나요?',body:'2020년 코로나(-33.9%), 2022년 금리 쇼크(-25.4%), 최근 변동성 장세까지 막상 계좌가 파란불이 되면 계획대로 움직이기 쉽지 않습니다.\n\n그때 어떤 판단을 하셨고, 다음 하락장에서는 어떤 원칙을 지키고 싶으신지 편하게 나눠보세요.',author:'빅스코치 운영자',authorId:ADM_ID,ip:'10.0.0.1',role:'admin',date:'2026-11-30',likes:0,dislikes:0,img:'',imgApproved:true,comments:[]}
 ];
-let POSTS=lsGet('brix_posts',DEF_POSTS);
+let POSTS=lsGet('brix_posts_v2',DEF_POSTS);
 let commCat='전체',curPostId=null,admTab='monitor';
 
-function savePosts(){lsSet('brix_posts',POSTS)}
+function savePosts(){lsSet('brix_posts_v2',POSTS);if(typeof vcSbSyncPosts==='function')vcSbSyncPosts(POSTS)}
 function isAdmin(){return SERVER_ADMIN_VERIFIED===true&&Boolean(CUR_USER&&CUR_USER.role==='admin')}
 
 const ADM_SESSION_MS=30*60*1000;
@@ -6413,11 +6402,8 @@ function renderPaperTrade(){
     sb.innerHTML=acc.hist.length?`<table><thead><tr><th>시각</th><th>구분</th><th>종목</th><th>체결가</th><th>수량</th><th>실현손익</th></tr></thead><tbody>${acc.hist.slice(0,30).map(h=>`<tr><td class="mu" style="font-size:11.5px">${h.time}</td><td class="${h.side==='buy'?'pos':'neg'}" style="font-weight:800">${h.side==='buy'?'매수':'매도'}</td><td><b>${h.sym}</b></td><td>$${h.px.toFixed(2)}</td><td>${h.qty}주</td><td class="${(h.pnl||0)>=0?'pos':'neg'}">${h.pnl?`${h.pnl>=0?'+':''}${ptFmtW(h.pnl)}`:'-'}</td></tr>`).join('')}</tbody></table>`:'<div class="mu" style="padding:24px;text-align:center">체결 내역이 아직 없습니다.</div>';
   }else{
     const ranks=[
-      {nick:CUR_USER.nick+' (나)',pct:pnlPct,sync:mySync.pct,me:true},
-      {nick:'월가야수',pct:112.4,sync:34.2},{nick:'폭락사냥꾼',pct:64.8,sync:88.5},{nick:'존버장인',pct:38.2,sync:82.1},
-      {nick:'VIX관찰자',pct:19.7,sync:76.4},{nick:'우량주개미',pct:7.2,sync:58.0},{nick:'김개미',pct:1.4,sync:41.5},
-      {nick:'주린이1호',pct:-8.6,sync:29.0},{nick:'풀매수장인',pct:-24.3,sync:12.4},{nick:'영끌생존자',pct:-54.1,sync:6.8}
-    ].sort((a,b)=>b.pct-a.pct);
+      {nick:CUR_USER.nick+' (나)',pct:pnlPct,sync:mySync.pct,me:true}
+    ];
     const myRank=ranks.findIndex(r=>r.me)+1;
     const myT=getPtTitleByPct(pnlPct,myRank<=3?myRank:0);
     if($('#ptMyTitleBadge')){$('#ptMyTitleBadge').textContent=myT.txt;$('#ptMyTitleBadge').style.color=myT.col}
@@ -9415,6 +9401,103 @@ document.addEventListener('click',e=>{
     if(typeof upd==='function')upd();
   }
 });
+
+
+/* ===== VIXCOACH Supabase 실제 멀티유저 커뮤니티 · 실시간 동접자(Presence) 연동 ===== */
+window.VC_SUPABASE = window.VC_SUPABASE || { url: 'https://ptzaljrdvdncllnvmanb.supabase.co', key: 'sb_publishable_YEbOxM13inuN5gHmXWaIPg_sYTl_SqF' };
+(function initVcSupabaseRealCommunity(){
+  const SID_KEY='vc_live_sid_v1';
+  let sid='';
+  try{
+    sid=sessionStorage.getItem(SID_KEY)||'';
+    if(!sid){sid='u_'+Math.random().toString(36).slice(2,10)+Date.now().toString(36);sessionStorage.setItem(SID_KEY,sid);}
+  }catch(e){sid='u_'+Math.random().toString(36).slice(2,10);}
+
+  function getSbCfg(){
+    const ops=(typeof getVcLiveOps==='function')?getVcLiveOps():{};
+    const url=(window.VC_SUPABASE?.url||ops.sbUrl||'').trim().replace(/\/$/,'');
+    const key=(window.VC_SUPABASE?.key||ops.sbKey||'').trim();
+    return (url&&key)?{url,key}:null;
+  }
+  function sbHeaders(cfg,extra){
+    const h={'apikey':cfg.key,'Content-Type':'application/json'};
+    if(cfg.key&&cfg.key.startsWith('eyJ'))h['Authorization']='Bearer '+cfg.key;
+    return Object.assign(h,extra||{});
+  }
+
+  // 1) 실제 게시글 동기화 (읽기)
+  async function pullPosts(){
+    const cfg=getSbCfg();
+    const tag=document.getElementById('commLiveModeTag');
+    if(!cfg){
+      if(tag)tag.textContent='로컬 모드 (DB 미연결)';
+      return;
+    }
+    if(tag)tag.textContent='실시간 DB 연결됨';
+    try{
+      const r=await fetch(`${cfg.url}/rest/v1/vc_posts?select=id,payload&order=id.desc&limit=100`,{
+        headers:sbHeaders(cfg)
+      });
+      if(!r.ok)return;
+      const rows=await r.json();
+      if(Array.isArray(rows)&&rows.length){
+        const remote=rows.map(x=>x.payload).filter(Boolean);
+        if(remote.length){
+          POSTS=remote;
+          lsSet('brix_posts_v2',POSTS);
+          if(typeof renderCommunity==='function')renderCommunity();
+        }
+      }
+    }catch(e){}
+  }
+
+  // 2) 실제 게시글 저장/수정/댓글 시 DB 업서트
+  window.vcSbSyncPosts=async function(postsArr){
+    const cfg=getSbCfg();if(!cfg||!Array.isArray(postsArr))return;
+    try{
+      const rows=postsArr.slice(0,80).map(p=>({id:Number(p.id),payload:p,updated_at:new Date().toISOString()}));
+      await fetch(`${cfg.url}/rest/v1/vc_posts?on_conflict=id`,{
+        method:'POST',
+        headers:sbHeaders(cfg,{'Prefer':'resolution=merge-duplicates,return=minimal'}),
+        body:JSON.stringify(rows)
+      });
+    }catch(e){}
+  };
+
+  // 3) 진짜 실시간 동접자 수 (60초 이내 하트비트 보낸 고유 세션 실측)
+  async function pulsePresence(){
+    const cfg=getSbCfg();
+    const cntEl=document.getElementById('commOnlineCnt');
+    if(!cfg){
+      if(cntEl)cntEl.textContent='1';
+      return;
+    }
+    try{
+      const nowIso=new Date().toISOString();
+      await fetch(`${cfg.url}/rest/v1/vc_presence?on_conflict=sid`,{
+        method:'POST',
+        headers:sbHeaders(cfg,{'Prefer':'resolution=merge-duplicates,return=minimal'}),
+        body:JSON.stringify({sid,last_seen:nowIso})
+      });
+      const cutoff=new Date(Date.now()-65000).toISOString();
+      const r=await fetch(`${cfg.url}/rest/v1/vc_presence?select=sid&last_seen=gte.${encodeURIComponent(cutoff)}`,{
+        headers:sbHeaders(cfg)
+      });
+      if(r.ok){
+        const list=await r.json();
+        const realCnt=Math.max(1,Array.isArray(list)?list.length:1);
+        if(cntEl)cntEl.textContent=String(realCnt);
+        const kpi=document.getElementById('kpiOnline');
+        if(kpi)kpi.textContent=realCnt+'명';
+      }
+    }catch(e){}
+  }
+
+  pullPosts();
+  pulsePresence();
+  setInterval(pullPosts,20000);
+  setInterval(pulsePresence,30000);
+})();
 
 </script>
 
