@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>VIXCOACH</title>
+<script>
+(function(){
+  var p = location.pathname + location.search + location.hash;
+  try { sessionStorage.setItem('vc_spa_redirect', p); } catch(e) {}
+  location.replace('/');
+})();
+</script>
+</head>
+<body style="background:#0d1016;color:#94a3b8;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0">
+  이동 중...
+</body>
+</html>
